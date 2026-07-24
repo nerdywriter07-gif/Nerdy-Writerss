@@ -511,42 +511,100 @@
   </div>
 </footer>
 
+<!-- EmailJS SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script>
+// Initialize EmailJS with your public key
+emailjs.init("zPD_4_c4nEVTvIRi-");
+
 function showFiles(input){
   const list=document.getElementById('fileList');
   const files=Array.from(input.files);
   if(!files.length){list.innerHTML='';return;}
   const big=files.filter(f=>f.size>100*1024*1024);
-  if(big.length){alert('Files exceed 100MB limit: '+big.map(f=>f.name).join(', '));input.value='';list.innerHTML='';return;}
-  list.innerHTML='<br/>'+files.map(f=>'✓ '+f.name+' ('+( f.size/1024/1024).toFixed(2)+' MB)').join('<br/>');
+  if(big.length){
+    alert('These files exceed the 100MB limit: '+big.map(f=>f.name).join(', '));
+    input.value='';list.innerHTML='';return;
+  }
+  list.innerHTML='<br/>'+files.map(f=>'✓ '+f.name+' ('+(f.size/1024/1024).toFixed(2)+' MB)').join('<br/>');
 }
-function handleSubmit(){
-  const name=document.getElementById('fname').value.trim();
-  const email=document.getElementById('femail').value.trim();
-  const subject=document.getElementById('fsubject').value.trim();
-  const type=document.getElementById('ftype').value;
-  const deadline=document.getElementById('fdeadline').value;
-  const words=document.getElementById('fwords').value;
-  const details=document.getElementById('fdetails').value.trim();
-  const files=document.getElementById('fattach').files;
-  const status=document.getElementById('submitStatus');
+
+async function handleSubmit(){
+  const name    = document.getElementById('fname').value.trim();
+  const email   = document.getElementById('femail').value.trim();
+  const subject = document.getElementById('fsubject').value.trim();
+  const type    = document.getElementById('ftype').value;
+  const deadline= document.getElementById('fdeadline').value;
+  const words   = document.getElementById('fwords').value;
+  const details = document.getElementById('fdetails').value.trim();
+  const files   = document.getElementById('fattach').files;
+  const status  = document.getElementById('submitStatus');
+  const btn     = document.querySelector('.btn-submit');
+
+  // Validate required fields
   if(!name||!email||!subject||!type){
-    status.innerHTML='<span style="color:#c0392b">⚠️ Please fill in your name, email, subject, and assignment type.</span>';
+    status.innerHTML='<span style="color:#c0392b;font-size:.85rem">⚠️ Please fill in your name, email, subject, and assignment type.</span>';
     return;
   }
-  let fileInfo='';
-  if(files.length>0){
-    fileInfo='\n\nAttached Files:\n'+Array.from(files).map(f=>'- '+f.name+' ('+(f.size/1024/1024).toFixed(2)+' MB)').join('\n');
-    fileInfo+='\n\n(Please reply to this email and we will send a secure upload link for your files.)';
+  if(!/^[^@]+@[^@]+\.[^@]+$/.test(email)){
+    status.innerHTML='<span style="color:#c0392b;font-size:.85rem">⚠️ Please enter a valid email address.</span>';
+    return;
   }
-  const body=encodeURIComponent(
-    'Name: '+name+'\nEmail: '+email+'\nSubject / Discipline: '+subject+
-    '\nAssignment Type: '+type+'\nDeadline: '+(deadline||'Not specified')+
-    '\nWord Count: '+(words||'Not specified')+'\n\nProject Details:\n'+(details||'Not provided')+fileInfo
-  );
-  window.location.href='mailto:nerdywriter07@gmail.com?subject='+
-    encodeURIComponent('New Project Request — '+type+' | '+subject)+'&body='+body;
-  status.innerHTML='<span style="color:#27ae60">✓ Your email client is opening — send the email to complete your submission!</span>';
+
+  // Build file list string
+  let fileNames = 'None';
+  if(files.length>0){
+    fileNames = Array.from(files).map(f=>f.name+' ('+(f.size/1024/1024).toFixed(2)+' MB)').join(', ');
+  }
+
+  // Show loading state
+  btn.disabled=true;
+  btn.textContent='Sending...';
+  btn.style.opacity='0.7';
+  status.innerHTML='<span style="color:#4A5E82;font-size:.85rem">⏳ Submitting your project request...</span>';
+
+  const templateParams = {
+    from_name:     name,
+    from_email:    email,
+    discipline:    subject,
+    assignment_type: type,
+    deadline:      deadline || 'Not specified',
+    word_count:    words   || 'Not specified',
+    project_details: details || 'Not provided',
+    attached_files: fileNames,
+    to_email:      'nerdywriter07@gmail.com',
+    reply_to:      email,
+  };
+
+  try {
+    await emailjs.send(
+      'service_han42mr',   // replace after setup
+      'template_lag94r9',  // replace after setup
+      templateParams
+    );
+    // Success
+    status.innerHTML=`
+      <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:1rem 1.2rem;margin-top:.5rem">
+        <div style="font-weight:700;color:#166534;font-size:.92rem;margin-bottom:.3rem">✅ Project submitted successfully!</div>
+        <div style="color:#15803d;font-size:.82rem">Thank you, <strong>${name}</strong>! We have received your request and will respond to <strong>${email}</strong> within 10 minutes with a quote.</div>
+      </div>`;
+    // Reset form
+    ['fname','femail','fsubject','fdeadline','fwords','fdetails'].forEach(id=>{
+      document.getElementById(id).value='';
+    });
+    document.getElementById('ftype').selectedIndex=0;
+    document.getElementById('fattach').value='';
+    document.getElementById('fileList').innerHTML='';
+    btn.textContent='Submit Project';btn.disabled=false;btn.style.opacity='1';
+  } catch(err){
+    console.error('EmailJS error:',err);
+    status.innerHTML=`
+      <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:1rem 1.2rem;margin-top:.5rem">
+        <div style="font-weight:700;color:#991b1b;font-size:.92rem;margin-bottom:.3rem">⚠️ Submission failed</div>
+        <div style="color:#b91c1c;font-size:.82rem">Please email us directly at <a href="mailto:nerdywriter07@gmail.com" style="color:#b91c1c;font-weight:700">nerdywriter07@gmail.com</a> or try again.</div>
+      </div>`;
+    btn.textContent='Submit Project';btn.disabled=false;btn.style.opacity='1';
+  }
 }
 </script>
 </body>
